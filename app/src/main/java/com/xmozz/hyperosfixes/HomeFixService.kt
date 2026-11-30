@@ -1,4 +1,4 @@
-package com.example.homefix
+package com.xmozz.hyperosfixes
 
 import android.accessibilityservice.AccessibilityService
 import android.content.pm.ServiceInfo
@@ -46,7 +46,8 @@ class HomeFixService : AccessibilityService() {
             "com.android.packageinstaller", "com.miui.packageinstaller",
             "com.google.android.inputmethod.latin", "com.sohu.inputmethod.sogou.xiaomi",
             "com.google.android.googlequicksearchbox", "miui.systemui.plugin",
-            "com.mi.appfinder"
+            "com.mi.appfinder", "moe.shizuku.privileged.api", "moe.shizuku.manager",
+            "com.xmozz.hyperosfixes"
         )
 
         private const val MAX_ATTEMPTS = 2
@@ -70,6 +71,8 @@ class HomeFixService : AccessibilityService() {
     private var homeAttempts = 0
     private var fixing = false
     private var homeSeenAt = 0L
+    private var atHome = true
+    private var aiButtonHandler: AiButtonHandler? = null
     private val fmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
     override fun onServiceConnected() {
@@ -85,9 +88,19 @@ class HomeFixService : AccessibilityService() {
             Log.e(TAG, "startForeground failed", t)
         }
         log("=== service connected, enabled=$enabled, timeout=$timeoutMs ms, reaction=$reactionMs ms, second=$secondDelayMs ms ===")
+        AiActions.service = this
+        try {
+            aiButtonHandler = AiButtonHandler(this).also { it.start() }
+        } catch (t: Throwable) {
+            Log.e(TAG, "ai button init failed", t)
+        }
+        Watchdog.schedule(this)
     }
 
     override fun onDestroy() {
+        try { aiButtonHandler?.stop() } catch (_: Throwable) {}
+        aiButtonHandler = null
+        if (AiActions.service === this) AiActions.service = null
         log("=== service destroyed ===")
         super.onDestroy()
     }
@@ -137,40 +150,48 @@ class HomeFixService : AccessibilityService() {
         try {
             val now = SystemClock.elapsedRealtime()
             when (launcherState()) {
-                0 -> { // still inside an app
+                0 -> { // inside an app
+                    atHome = false
+                    homeSeenAt = 0L
                     fixing = false
                     homeAttempts = 0
-                    homeSeenAt = 0L
-                    vlog("other  : not launcher")
+                    vlog("other  : app")
                 }
-                1 -> { // actual home screen (has workspace widgets)
-                    if (fixing) {
-                        if (homeSeenAt == 0L) homeSeenAt = now
-                        if (now - homeSeenAt > HOME_STABLE_MS) {
-                            log("home   : stable home, clearing context")
+                1 -> { // home screen (has workspace widgets)
+                    if (homeSeenAt == 0L) homeSeenAt = now
+                    if (now - homeSeenAt > HOME_STABLE_MS) {
+                        atHome = true
+                        if (fixing) {
+                            log("home   : reached stable home, clearing context")
                             fixing = false
                             homeAttempts = 0
-                            homeSeenAt = 0L
                             lastAppPackage = null
+                        } else {
+                            vlog("home   : launcher (no fix)")
                         }
-                    } else {
-                        vlog("home   : launcher (no fix)")
                     }
                 }
-                else -> { // 2 = drawer/search, 3 = blank/transitional launcher
-                    homeSeenAt = 0L
-                    if (!fixing) {
-                        if (lastAppPackage != null && now - lastAppActiveAt < timeoutMs) {
-                            fixing = true
-                            lastHomeActionAt = 0L
-                            homeAttempts = 0
-                            log("fix    : started (came from $lastAppPackage)")
-                        } else {
-                            vlog("launcher: no recent app context")
-                            return
-                        }
+                2 -> { // confirmed app drawer / drawer search
+                    if (fixing) {
+                        // retry (search -> drawer -> home)
+                        fire(now, "drawer")
+                    } else if (atHome || lastAppPackage == null) {
+                        // opened from the home screen, or no app context -> intentional
+                        vlog("drawer : opened from home / no app context, intentional")
+                    } else {
+                        // came directly from an app with no home in between -> bug
+                        fixing = true
+                        lastHomeActionAt = 0L
+                        homeAttempts = 0
+                        log("fix    : started (came from $lastAppPackage)")
+                        fire(now, "drawer")
                     }
-                    fire(now, "drawer")
+                }
+                else -> { // 3 = blank / transitional launcher state
+                    // Never fire here: this transient state also appears when opening
+                    // Recents or when launching an app (incl. from a folder).
+                    homeSeenAt = 0L
+                    vlog("blank  : transitional, ignoring")
                 }
             }
         } catch (t: Throwable) {
@@ -270,6 +291,15 @@ class HomeFixService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
+        try {
+            log("KEY    : code=${event.keyCode} scan=${event.scanCode} " +
+                (if (event.action == android.view.KeyEvent.ACTION_DOWN) "DOWN" else "UP"))
+        } catch (_: Throwable) {
+        }
+        return false
+    }
 
     private fun startForegroundNotification() {
         val notification = Notifications.build(this)

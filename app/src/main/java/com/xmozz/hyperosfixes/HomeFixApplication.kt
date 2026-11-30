@@ -1,4 +1,4 @@
-package com.example.homefix
+package com.xmozz.hyperosfixes
 
 import android.app.Application
 import android.content.ComponentName

@@ -1,4 +1,4 @@
-package com.example.homefix
+package com.xmozz.hyperosfixes
 
 import android.content.Context
 
@@ -48,5 +48,30 @@ object Prefs {
     fun setDebug(context: Context, value: Boolean) {
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_DEBUG, value).apply()
+    }
+
+    fun getAiAction(context: Context, clickType: String): String {
+        val def = when (clickType) {
+            "single" -> "dnd"
+            "double" -> "flashlight"
+            "long" -> "silent"
+            else -> "none"
+        }
+        return context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getString("ai_action_$clickType", def) ?: def
+    }
+
+    fun setAiAction(context: Context, clickType: String, action: String) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putString("ai_action_$clickType", action).apply()
+    }
+
+    fun getAiAppPackage(context: Context): String? =
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getString("ai_app_package", null)
+
+    fun setAiAppPackage(context: Context, pkg: String) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putString("ai_app_package", pkg).apply()
     }
 }

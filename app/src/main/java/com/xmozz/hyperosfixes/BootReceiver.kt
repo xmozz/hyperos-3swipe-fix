@@ -1,4 +1,4 @@
-package com.example.homefix
+package com.xmozz.hyperosfixes
 
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
@@ -12,6 +12,7 @@ class BootReceiver : BroadcastReceiver() {
         if (!Prefs.isEnabled(context)) return
 
         Notifications.ensureChannel(context)
+        Watchdog.schedule(context)
         val accessible = HomeFixApplication.isAccessibilityEnabled(context)
         if (accessible) {
             // Re-post the persistent notification immediately; the system will
