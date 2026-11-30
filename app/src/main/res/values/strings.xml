@@ -21,6 +21,7 @@
     <string name="ai_triple">Triple press</string>
     <string name="ai_long">Long press</string>
     <string name="ai_pick_app">Choose app for \"Open app\"</string>
+    <string name="search_apps">Search apps…</string>
     <string name="ai_app_is">Open app: %1$s</string>
     <string name="ai_app_none">Open app: not chosen</string>
 

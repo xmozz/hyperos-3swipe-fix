@@ -1,20 +1,22 @@
-# Home Fix
+# HyperOS Fixes
 
-A minimal Android **AccessibilityService** that fixes a Xiaomi **HyperOS** gesture-navigation bug:
-swiping up from an app to go home sometimes lands you in the **app drawer**, the **app-drawer search**
-(with a stale query), or the **home-screen search** (`App Finder`) instead of the home screen.
+A small Android app for Xiaomi **HyperOS** with two jobs:
 
-## What it does
+1. **3 Swipe home fix** — fixes the bug where swiping up from an app to go home sometimes lands
+   in the **app drawer**, the **drawer search** (with a stale query), or the **home-screen search**
+   (`App Finder`).
+2. **AI button remapping** — maps the Xiaomi AI button to single / double / triple / long press
+   actions (requires **Shizuku**).
 
-When the system lands in one of those "search / drawer" screens after a home gesture, the service
-fires `GLOBAL_ACTION_HOME` (once, or twice with a configurable gap) so you end up on the home
-screen. It does not touch normal home navigation and has guards against loops.
+No ads, no network, no analytics. Package: `com.xmozz.hyperosfixes`.
 
-## How the detection works
+> Upgrading from the old **Home Fix** (`com.example.homefix`)? Uninstall it first; the package
+> name changed.
 
-The service listens to `TYPE_WINDOW_STATE_CHANGED` and inspects the active window **content**
-(class-name based detection does not work on HyperOS — the drawer and the home screen live in the
-same `com.miui.home` window):
+## 3 Swipe home fix
+
+The accessibility service watches the active window **content** (HyperOS keeps the drawer and the
+home screen in the same `com.miui.home` window, so class-name detection does not work):
 
 | Screen | Detected by |
 | --- | --- |
@@ -23,28 +25,67 @@ same `com.miui.home` window):
 | Home-screen search (App Finder) | package `com.mi.appfinder` |
 | Any other app | anything else |
 
-It only acts when it has seen a **real app** (e.g. Instagram) shortly before landing in the
-drawer/search — so intentionally opening the drawer from the home screen is ignored. The window
-between "left an app" and "drawer opened" is configurable.
+Detection is **state-transition based**, not time-window based:
 
-## Features
+- Came **directly from an app** → the drawer is the bug → fires `GLOBAL_ACTION_HOME`.
+- Came **from the home screen** → the drawer was opened intentionally → does nothing.
+- **Recents** and launching an app (including from a home-screen folder) land in a transitional
+  state that is ignored, so they do not trigger the fix.
 
-- **Enable/disable** toggle.
-- **Auto-home window** slider — how long after leaving an app the fix still triggers
-  (lower = fewer false triggers).
-- **Reaction delay** slider — delay before the first `HOME` action (lower = faster).
-- **2nd swipe delay** slider — gap between the first and second `HOME` action, used when the
-  drawer search sits on top of the drawer (search → drawer → home).
-- **Debug mode** switch — optional verbose log + in-app log viewer (off by default).
-- Persistent low-priority foreground-service notification (so HyperOS does not kill the service).
-- Boot receiver to restore the notification after reboot.
-- No ads, no network, no analytics.
+Settings:
+
+- **Reaction delay** — delay before the first `HOME` action (lower = faster).
+- **2nd swipe delay** — gap between the first and second `HOME` action, used when the drawer
+  search sits on top of the drawer (search → drawer → home).
+
+## AI button remapping (Shizuku)
+
+HyperOS strips `FLAG_REQUEST_FILTER_KEY_EVENTS`, so the AI button is read directly from the kernel
+input device via Shizuku (`getevent`). Long press fires **as soon as the threshold is reached,
+while the button is still held**.
+
+Press types: **single**, **double**, **triple**, **long**.
+
+Actions:
+
+- None
+- Open app (searchable picker with all launchable apps, icons and package names)
+- Flashlight
+- Do Not Disturb
+- Silent
+- Privacy display
+- Home / Back / Recents
+- Screenshot
+- Play/Pause
+- Wi-Fi
+- Bluetooth
+
+### Privacy display
+
+The **Privacy display** action toggles Xiaomi's anti-peep display directly through its own
+provider:
+
+```
+content://com.miui.securitycenter.peep_protection_remote
+→ toggle_peep_protection
+```
+
+This is the same path Xiaomi's tile uses. It opens **no Quick Settings panel**, so nothing scrolls
+or flashes. (If the provider is unavailable, the app falls back to the QS tile.)
+
+### Important: set Xiaomi's AI button to None
+
+In the official Xiaomi AI-button settings, set the button action to **None**. Otherwise HyperOS
+also runs its own single-press action on every press — including the first press of a double or
+triple press. Our app handles the mappings.
 
 ## Requirements
 
-- Android Studio with JDK 17+ and Android SDK 35.
 - Android 9+ (minSdk 28), target Android 15 (API 35).
+- Android Studio with JDK 17+ and Android SDK 35.
 - Kotlin 2.0.21, AGP 8.7.3, Gradle 8.9.
+- [Shizuku](https://shizuku.rikka.app/) running for AI-button remapping, Privacy display and the
+  self-heal watchdog.
 
 ## Build
 
@@ -63,32 +104,36 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`
 ## Install
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-## Setup (do all three)
+## Setup
 
-1. **Enable the toggle** in the app.
+1. **Enable the "3 Swipe home fix" toggle** in the app.
 2. **Turn on the accessibility service** — tap *Open accessibility settings* and enable
-   **Home Fix**.
+   **HyperOS Fixes**.
 3. **Disable battery optimization** — tap *Disable battery optimization* and allow the exemption,
-   otherwise HyperOS kills the service.
+   otherwise HyperOS may kill the service.
+4. **Start Shizuku** (ADB or root) and tap **Grant Shizuku permission**.
+5. In the official Xiaomi AI-button settings, set the button action to **None**.
+6. In our app, choose actions for single / double / triple / long press.
 
-A persistent **"Home Fix — Auto-home gesture fix active"** notification is shown while the service
-runs.
+A persistent low-priority notification is shown while the service runs.
+
+> Shizuku started via ADB does **not** survive a reboot. Start Shizuku again after rebooting, or
+> start it automatically with root.
 
 ## Troubleshooting
 
-If the fix does not trigger:
+If the home fix does not trigger:
 
 1. **Accessibility enabled** — the status line in the app must read *enabled*.
 2. **Battery optimization disabled** — allow the exemption, and in
-   *Settings → Battery → App battery saver*, set **Home Fix** to *No restrictions*.
+   *Settings → Battery → App battery saver* set **HyperOS Fixes** to *No restrictions*.
 3. **"Allow restricted settings"** — some HyperOS ROMs block accessibility services installed from
-   ADB/third-party stores. Open *Settings → Apps → Manage apps → Home Fix → ⋮ → Allow restricted
-   settings*, then retry.
-4. **Autostart** — enable *Settings → Apps → Manage apps → Home Fix → Autostart* so the boot
-   receiver works.
+   ADB/third-party stores. Open *Settings → Apps → Manage apps → HyperOS Fixes → ⋮ → Allow
+   restricted settings*, then retry.
+4. **Autostart** — enable *Settings → Apps → Manage apps → HyperOS Fixes → Autostart*.
 5. **Read the log** — enable *Debug mode* in the app, reproduce the bug, then use *Share log* or:
 
    ```bash
@@ -98,22 +143,29 @@ If the fix does not trigger:
    You should see `fix    : started (came from ...)`, `FIX    : [drawer] -> GLOBAL_ACTION_HOME`,
    and `home   : stable home, clearing context`.
 
+If the AI button does nothing:
+
+- Make sure **Shizuku is running** and the app shows **Shizuku: granted**.
+- Make sure Xiaomi's AI button action is **None** (otherwise it may double-trigger).
+- Restart Shizuku, then reopen the app (or toggle the accessibility service off/on) so the input
+  reader reconnects.
+
 ### Tuning
 
 - **Lands in the drawer and stays there** after opening an app via the drawer *search* → raise the
   **2nd swipe delay**.
 - **Drawer flashes for a moment** before going home → lower the **reaction delay**.
-- **Fires when you intentionally open the drawer** shortly after closing an app → lower the
-  **auto-home window**.
 
 ## Permissions
 
-Only what is needed:
-
-- `BIND_ACCESSIBILITY_SERVICE` (on the service) — to observe window transitions.
+- `BIND_ACCESSIBILITY_SERVICE` (on the service) — observe window transitions and perform
+  `GLOBAL_ACTION_*`.
 - `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` — the persistent notification.
-- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — the battery-exemption toggle.
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — the battery-exemption button.
 - `RECEIVE_BOOT_COMPLETED` — restore the notification after reboot.
+- Package visibility query for `MAIN` / `LAUNCHER` — list launchable apps in the app picker.
+- Shizuku permission — shell access for the AI-button reader, Privacy display, DND, screenshots,
+  Wi-Fi/Bluetooth and the self-heal watchdog.
 
 ## License
 

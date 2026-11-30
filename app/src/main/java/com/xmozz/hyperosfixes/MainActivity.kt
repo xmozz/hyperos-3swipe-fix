@@ -12,7 +12,6 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.Spinner
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
@@ -201,20 +200,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAppPicker() {
-        val pm = packageManager
-        val apps = pm.getInstalledApplications(0)
-            .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
-            .map { it.loadLabel(pm).toString() to it.packageName }
-            .sortedBy { it.first.lowercase() }
-        if (apps.isEmpty()) return
-        val names = apps.map { it.first }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(R.string.ai_pick_app)
-            .setItems(names) { _, which ->
-                Prefs.setAiAppPackage(this, apps[which].second)
-                updateAppLabel()
-            }
-            .show()
+        AppPicker.show(this) { pkg ->
+            Prefs.setAiAppPackage(this, pkg)
+            updateAppLabel()
+        }
     }
 
     private fun updateAppLabel() {

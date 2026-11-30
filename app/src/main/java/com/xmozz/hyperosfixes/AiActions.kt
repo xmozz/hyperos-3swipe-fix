@@ -11,6 +11,8 @@ object AiActions {
     private const val TAG = "HomeFix"
     private const val PEEP_TILE =
         "com.miui.securitycenter/com.miui.antipeeping.v2.ui.PeepProtectionTileService"
+    private const val PEEP_REMOTE_URI =
+        "content://com.miui.securitycenter.peep_protection_remote"
 
     /** Set by HomeFixService so we can use GLOBAL_ACTION_* (home/back/recents). */
     @Volatile var service: AccessibilityService? = null
@@ -80,10 +82,24 @@ object AiActions {
     }
 
     private fun togglePrivacyDisplay() {
-        // Xiaomi's anti-peep ("privacy display") is only reachable via its QS tile.
-        // The tile must be bound first, which happens when the QS panel is shown.
-        shell("cmd statusbar expand-settings; sleep 0.5; cmd statusbar click-tile $PEEP_TILE; sleep 0.2; cmd statusbar collapse")
-        Log.d(TAG, "privacy display: toggled via peep tile")
+        // Xiaomi's own provider toggles the privacy display directly. This is the
+        // same path its AI-button shortcut and QS tile use, so no QS panel needs
+        // to be opened (no swipe/flash). It needs WRITE_SECURE_SETTINGS, which
+        // Shizuku's shell UID has.
+        Thread {
+            val out = ShizukuShell.run(
+                "content call --uri $PEEP_REMOTE_URI --method toggle_peep_protection"
+            )
+            Log.d(TAG, "privacy display: ${out.trim()}")
+            if (!out.contains("status=0")) {
+                // Fallback for devices without the provider: use the QS tile.
+                shell(
+                    "cmd statusbar expand-settings; sleep 0.5; " +
+                        "cmd statusbar click-tile $PEEP_TILE; sleep 0.2; " +
+                        "cmd statusbar collapse"
+                )
+            }
+        }.start()
     }
 
     private fun screenshot() {

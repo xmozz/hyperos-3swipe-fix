@@ -8,6 +8,12 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+
+        <!-- Package visibility: allow listing all launchable apps in the app picker. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
