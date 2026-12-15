@@ -20,8 +20,8 @@ android {
         applicationId = "com.xmozz.hyperosfixes"
         minSdk = 28
         targetSdk = 35
-        versionCode = 21
-        versionName = "3.5"
+        versionCode = 22
+        versionName = "3.6"
     }
 
     signingConfigs {

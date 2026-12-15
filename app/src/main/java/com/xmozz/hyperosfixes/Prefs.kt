@@ -11,6 +11,7 @@ object Prefs {
     private const val KEY_DEBUG = "debug"
     private const val KEY_BETTER_PRIVACY_ON = "better_privacy_on"
     private const val KEY_BETTER_PRIVACY_PREV_BRIGHTNESS = "better_privacy_prev_brightness"
+    private const val KEY_BETTER_PRIVACY_BRIGHTNESS = "better_privacy_brightness"
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
@@ -68,13 +69,15 @@ object Prefs {
             .edit().putString("ai_action_$clickType", action).apply()
     }
 
-    fun getAiAppPackage(context: Context): String? =
-        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
-            .getString("ai_app_package", null)
+    fun getAiAppPackage(context: Context, clickType: String): String? {
+        val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+        return prefs.getString("ai_app_package_$clickType", null)
+            ?: prefs.getString("ai_app_package", null)
+    }
 
-    fun setAiAppPackage(context: Context, pkg: String) {
+    fun setAiAppPackage(context: Context, clickType: String, pkg: String) {
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
-            .edit().putString("ai_app_package", pkg).apply()
+            .edit().putString("ai_app_package_$clickType", pkg).apply()
     }
 
     fun isBetterPrivacyOn(context: Context): Boolean =
@@ -93,5 +96,14 @@ object Prefs {
     fun setBetterPrivacyPrevBrightness(context: Context, value: Int) {
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
             .edit().putInt(KEY_BETTER_PRIVACY_PREV_BRIGHTNESS, value).apply()
+    }
+
+    fun getBetterPrivacyBrightnessPercent(context: Context): Int =
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_BETTER_PRIVACY_BRIGHTNESS, 20)
+
+    fun setBetterPrivacyBrightnessPercent(context: Context, value: Int) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_BETTER_PRIVACY_BRIGHTNESS, value).apply()
     }
 }

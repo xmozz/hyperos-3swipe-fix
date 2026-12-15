@@ -153,6 +153,6 @@ class AiButtonHandler(private val context: Context) {
     private fun dispatch(type: String) {
         val action = Prefs.getAiAction(context, type)
         Log.d(TAG, "ai button: $type -> action $action")
-        AiActions.run(context, action)
+        AiActions.run(context, action, type)
     }
 }

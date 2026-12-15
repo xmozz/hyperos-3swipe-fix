@@ -13,6 +13,9 @@ import android.widget.Button
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import rikka.shizuku.Shizuku
@@ -32,11 +35,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var logView: TextView
     private lateinit var shizukuStatus: TextView
     private lateinit var grantShizuku: Button
-    private lateinit var pickApp: Button
+    private lateinit var appPickerSection: View
+    private lateinit var appButtons: Map<String, Button>
     private lateinit var aiSingle: Spinner
     private lateinit var aiDouble: Spinner
     private lateinit var aiTriple: Spinner
     private lateinit var aiLong: Spinner
+    private lateinit var betterPrivacySlider: Slider
+    private lateinit var betterPrivacyLabel: TextView
 
     private val actions = listOf(
         "none" to R.string.action_none,
@@ -61,7 +67,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         toggle = findViewById(R.id.toggle)
         status = findViewById(R.id.status)
@@ -76,11 +92,19 @@ class MainActivity : AppCompatActivity() {
         logView.movementMethod = ScrollingMovementMethod()
         shizukuStatus = findViewById(R.id.shizukuStatus)
         grantShizuku = findViewById(R.id.grantShizuku)
-        pickApp = findViewById(R.id.pickApp)
+        appPickerSection = findViewById(R.id.appPickerSection)
+        appButtons = mapOf(
+            "single" to findViewById(R.id.pickAppSingle),
+            "double" to findViewById(R.id.pickAppDouble),
+            "triple" to findViewById(R.id.pickAppTriple),
+            "long" to findViewById(R.id.pickAppLong),
+        )
         aiSingle = findViewById(R.id.aiSingle)
         aiDouble = findViewById(R.id.aiDouble)
         aiTriple = findViewById(R.id.aiTriple)
         aiLong = findViewById(R.id.aiLong)
+        betterPrivacySlider = findViewById(R.id.betterPrivacySlider)
+        betterPrivacyLabel = findViewById(R.id.betterPrivacyLabel)
 
         val openAccessibility: Button = findViewById(R.id.openAccessibility)
         val openBattery: Button = findViewById(R.id.openBattery)
@@ -130,12 +154,27 @@ class MainActivity : AppCompatActivity() {
 
         // ---- AI button ----
         grantShizuku.setOnClickListener { requestShizukuPermission() }
+        appButtons.forEach { (clickType, button) ->
+            button.setOnClickListener { showAppPicker(clickType) }
+        }
         setupSpinner(aiSingle, "single")
         setupSpinner(aiDouble, "double")
         setupSpinner(aiTriple, "triple")
         setupSpinner(aiLong, "long")
-        pickApp.setOnClickListener { showAppPicker() }
-        updateAppLabel()
+        updateAppLabels()
+
+        betterPrivacySlider.valueFrom = 5f
+        betterPrivacySlider.valueTo = 100f
+        betterPrivacySlider.stepSize = 5f
+        betterPrivacySlider.value = Prefs.getBetterPrivacyBrightnessPercent(this)
+            .coerceIn(5, 100).toFloat()
+        updateBetterPrivacyLabel(betterPrivacySlider.value)
+        betterPrivacySlider.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) {
+                Prefs.setBetterPrivacyBrightnessPercent(this, value.toInt())
+            }
+            updateBetterPrivacyLabel(value)
+        }
 
         // ---- debug + setup ----
         debugSwitch.isChecked = Prefs.isDebug(this)
@@ -195,28 +234,47 @@ class MainActivity : AppCompatActivity() {
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 Prefs.setAiAction(this@MainActivity, clickType, actions[position].first)
+                updateAppLabels()
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
     }
 
-    private fun showAppPicker() {
+    private fun showAppPicker(clickType: String) {
         AppPicker.show(this) { pkg ->
-            Prefs.setAiAppPackage(this, pkg)
-            updateAppLabel()
+            Prefs.setAiAppPackage(this, clickType, pkg)
+            updateAppLabels()
         }
     }
 
-    private fun updateAppLabel() {
-        val pkg = Prefs.getAiAppPackage(this)
-        val label = if (pkg != null) {
-            try {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-            } catch (_: Exception) {
-                pkg
+    private fun updateAppLabels() {
+        var anyVisible = false
+        for ((clickType, button) in appButtons) {
+            val isOpenApp = Prefs.getAiAction(this, clickType) == "open_app"
+            button.visibility = if (isOpenApp) View.VISIBLE else View.GONE
+            if (!isOpenApp) continue
+            anyVisible = true
+            val pkg = Prefs.getAiAppPackage(this, clickType)
+            val appLabel = if (pkg != null) {
+                try {
+                    packageManager.getApplicationLabel(
+                        packageManager.getApplicationInfo(pkg, 0)
+                    ).toString()
+                } catch (_: Exception) {
+                    pkg
+                }
+            } else {
+                getString(R.string.ai_app_not_set)
             }
-        } else null
-        pickApp.text = if (label != null) getString(R.string.ai_app_is, label) else getString(R.string.ai_app_none)
+            val pressLabel = when (clickType) {
+                "single" -> getString(R.string.ai_single)
+                "double" -> getString(R.string.ai_double)
+                "triple" -> getString(R.string.ai_triple)
+                else -> getString(R.string.ai_long)
+            }
+            button.text = getString(R.string.ai_app_button, pressLabel, appLabel)
+        }
+        appPickerSection.visibility = if (anyVisible) View.VISIBLE else View.GONE
     }
 
     private fun requestShizukuPermission() {
@@ -249,6 +307,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSecondLabel(value: Float) {
         secondLabel.text = getString(R.string.second_label, value.toInt())
+    }
+
+    private fun updateBetterPrivacyLabel(value: Float) {
+        betterPrivacyLabel.text = getString(R.string.better_privacy_brightness_label, value.toInt())
     }
 
     private fun updateStatus() {

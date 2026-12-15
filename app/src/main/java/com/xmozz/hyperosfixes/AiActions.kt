@@ -13,7 +13,6 @@ object AiActions {
         "com.miui.securitycenter/com.miui.antipeeping.v2.ui.PeepProtectionTileService"
     private const val PEEP_REMOTE_URI =
         "content://com.miui.securitycenter.peep_protection_remote"
-    private const val BRIGHTNESS_20_PERCENT = 51 // 20% of 255
 
     private val privacyLock = Any()
 
@@ -22,11 +21,11 @@ object AiActions {
 
     @Volatile private var torchOn = false
 
-    fun run(context: Context, action: String) {
+    fun run(context: Context, action: String, clickType: String? = null) {
         try {
             when (action) {
                 "none" -> Unit
-                "open_app" -> openApp(context)
+                "open_app" -> openApp(context, clickType)
                 "flashlight" -> toggleFlashlight(context)
                 "dnd" -> toggleDnd()
                 "silent" -> toggleSilent()
@@ -52,8 +51,12 @@ object AiActions {
         }
     }
 
-    private fun openApp(context: Context) {
-        val pkg = Prefs.getAiAppPackage(context)
+    private fun openApp(context: Context, clickType: String?) {
+        val pkg = if (clickType != null) {
+            Prefs.getAiAppPackage(context, clickType)
+        } else {
+            Prefs.getAiAppPackage(context, "single")
+        }
         if (pkg.isNullOrEmpty()) {
             Log.d(TAG, "open_app: no package configured")
             return
@@ -103,12 +106,15 @@ object AiActions {
                     ).trim().toIntOrNull() ?: 128
                     Prefs.setBetterPrivacyPrevBrightness(context, prevBrightness)
                     togglePrivacyDisplayBlocking()
+                    val percent = Prefs.getBetterPrivacyBrightnessPercent(context)
+                        .coerceIn(5, 100)
+                    val brightness = (percent * 255 / 100).coerceIn(0, 255)
                     ShizukuShell.run("settings put system screen_brightness_mode 0")
                     ShizukuShell.run(
-                        "settings put system screen_brightness $BRIGHTNESS_20_PERCENT"
+                        "settings put system screen_brightness $brightness"
                     )
                     Prefs.setBetterPrivacyOn(context, true)
-                    Log.d(TAG, "better privacy display: on (brightness=$BRIGHTNESS_20_PERCENT)")
+                    Log.d(TAG, "better privacy display: on (brightness=$brightness, $percent%)")
                 } else {
                     togglePrivacyDisplayBlocking()
                     ShizukuShell.run("settings put system screen_brightness_mode 1")
