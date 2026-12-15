@@ -9,6 +9,8 @@ object Prefs {
     private const val KEY_REACTION_MS = "reaction_ms"
     private const val KEY_SECOND_DELAY_MS = "second_delay_ms"
     private const val KEY_DEBUG = "debug"
+    private const val KEY_BETTER_PRIVACY_ON = "better_privacy_on"
+    private const val KEY_BETTER_PRIVACY_PREV_BRIGHTNESS = "better_privacy_prev_brightness"
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
@@ -73,5 +75,23 @@ object Prefs {
     fun setAiAppPackage(context: Context, pkg: String) {
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
             .edit().putString("ai_app_package", pkg).apply()
+    }
+
+    fun isBetterPrivacyOn(context: Context): Boolean =
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BETTER_PRIVACY_ON, false)
+
+    fun setBetterPrivacyOn(context: Context, value: Boolean) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_BETTER_PRIVACY_ON, value).apply()
+    }
+
+    fun getBetterPrivacyPrevBrightness(context: Context): Int =
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_BETTER_PRIVACY_PREV_BRIGHTNESS, -1)
+
+    fun setBetterPrivacyPrevBrightness(context: Context, value: Int) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_BETTER_PRIVACY_PREV_BRIGHTNESS, value).apply()
     }
 }

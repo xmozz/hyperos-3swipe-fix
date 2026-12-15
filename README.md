@@ -54,6 +54,7 @@ Actions:
 - Do Not Disturb
 - Silent
 - Privacy display
+- Better privacy display (Privacy display on + auto brightness off + brightness 20%; toggling again turns Privacy display off and re-enables auto brightness)
 - Home / Back / Recents
 - Screenshot
 - Play/Pause
@@ -72,6 +73,14 @@ content://com.miui.securitycenter.peep_protection_remote
 
 This is the same path Xiaomi's tile uses. It opens **no Quick Settings panel**, so nothing scrolls
 or flashes. (If the provider is unavailable, the app falls back to the QS tile.)
+
+### Better privacy display
+
+**Better privacy display** is a one-button "private mode" toggle:
+
+- **On:** turns Privacy display on, turns automatic brightness off, and sets brightness to 20 %.
+- **Off:** turns Privacy display off, re-enables automatic brightness, and restores the previous
+  brightness value.
 
 ### Important: set Xiaomi's AI button to None
 

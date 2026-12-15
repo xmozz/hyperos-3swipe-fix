@@ -31,6 +31,7 @@
     <string name="action_dnd">Do Not Disturb</string>
     <string name="action_silent">Silent mode</string>
     <string name="action_privacy_display">Privacy display</string>
+    <string name="action_better_privacy_display">Better privacy display</string>
     <string name="action_home">Home</string>
     <string name="action_back">Back</string>
     <string name="action_recents">Recents</string>

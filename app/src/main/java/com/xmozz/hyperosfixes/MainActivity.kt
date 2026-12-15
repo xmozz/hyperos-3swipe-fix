@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
         "dnd" to R.string.action_dnd,
         "silent" to R.string.action_silent,
         "privacy_display" to R.string.action_privacy_display,
+        "better_privacy_display" to R.string.action_better_privacy_display,
         "home" to R.string.action_home,
         "back" to R.string.action_back,
         "recents" to R.string.action_recents,
