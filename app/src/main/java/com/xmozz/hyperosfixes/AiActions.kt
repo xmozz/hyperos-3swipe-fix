@@ -14,20 +14,23 @@ object AiActions {
     private const val PEEP_REMOTE_URI =
         "content://com.miui.securitycenter.peep_protection_remote"
 
+    private val privacyLock = Any()
+
     /** Set by HomeFixService so we can use GLOBAL_ACTION_* (home/back/recents). */
     @Volatile var service: AccessibilityService? = null
 
     @Volatile private var torchOn = false
 
-    fun run(context: Context, action: String) {
+    fun run(context: Context, action: String, clickType: String? = null) {
         try {
             when (action) {
                 "none" -> Unit
-                "open_app" -> openApp(context)
+                "open_app" -> openApp(context, clickType)
                 "flashlight" -> toggleFlashlight(context)
                 "dnd" -> toggleDnd()
                 "silent" -> toggleSilent()
                 "privacy_display" -> togglePrivacyDisplay()
+                "better_privacy_display" -> toggleBetterPrivacyDisplay(context)
                 "home" -> service?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
                 "back" -> service?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
                 "recents" -> service?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
@@ -48,8 +51,12 @@ object AiActions {
         }
     }
 
-    private fun openApp(context: Context) {
-        val pkg = Prefs.getAiAppPackage(context)
+    private fun openApp(context: Context, clickType: String?) {
+        val pkg = if (clickType != null) {
+            Prefs.getAiAppPackage(context, clickType)
+        } else {
+            Prefs.getAiAppPackage(context, "single")
+        }
         if (pkg.isNullOrEmpty()) {
             Log.d(TAG, "open_app: no package configured")
             return
@@ -82,24 +89,65 @@ object AiActions {
     }
 
     private fun togglePrivacyDisplay() {
+        Thread {
+            synchronized(privacyLock) {
+                togglePrivacyDisplayBlocking()
+            }
+        }.start()
+    }
+
+    private fun toggleBetterPrivacyDisplay(context: Context) {
+        Thread {
+            synchronized(privacyLock) {
+                val active = Prefs.isBetterPrivacyOn(context)
+                if (!active) {
+                    val prevBrightness = ShizukuShell.run(
+                        "settings get system screen_brightness"
+                    ).trim().toIntOrNull() ?: 128
+                    Prefs.setBetterPrivacyPrevBrightness(context, prevBrightness)
+                    togglePrivacyDisplayBlocking()
+                    val percent = Prefs.getBetterPrivacyBrightnessPercent(context)
+                        .coerceIn(5, 100)
+                    val brightness = (percent * 255 / 100).coerceIn(0, 255)
+                    ShizukuShell.run("settings put system screen_brightness_mode 0")
+                    ShizukuShell.run(
+                        "settings put system screen_brightness $brightness"
+                    )
+                    Prefs.setBetterPrivacyOn(context, true)
+                    Log.d(TAG, "better privacy display: on (brightness=$brightness, $percent%)")
+                } else {
+                    togglePrivacyDisplayBlocking()
+                    ShizukuShell.run("settings put system screen_brightness_mode 1")
+                    val prevBrightness = Prefs.getBetterPrivacyPrevBrightness(context)
+                    if (prevBrightness >= 0) {
+                        ShizukuShell.run(
+                            "settings put system screen_brightness $prevBrightness"
+                        )
+                    }
+                    Prefs.setBetterPrivacyOn(context, false)
+                    Log.d(TAG, "better privacy display: off (auto brightness)")
+                }
+            }
+        }.start()
+    }
+
+    private fun togglePrivacyDisplayBlocking(): Boolean {
         // Xiaomi's own provider toggles the privacy display directly. This is the
         // same path its AI-button shortcut and QS tile use, so no QS panel needs
         // to be opened (no swipe/flash). It needs WRITE_SECURE_SETTINGS, which
         // Shizuku's shell UID has.
-        Thread {
-            val out = ShizukuShell.run(
-                "content call --uri $PEEP_REMOTE_URI --method toggle_peep_protection"
-            )
-            Log.d(TAG, "privacy display: ${out.trim()}")
-            if (!out.contains("status=0")) {
-                // Fallback for devices without the provider: use the QS tile.
-                shell(
-                    "cmd statusbar expand-settings; sleep 0.5; " +
-                        "cmd statusbar click-tile $PEEP_TILE; sleep 0.2; " +
-                        "cmd statusbar collapse"
-                )
-            }
-        }.start()
+        val out = ShizukuShell.run(
+            "content call --uri $PEEP_REMOTE_URI --method toggle_peep_protection"
+        )
+        Log.d(TAG, "privacy display: ${out.trim()}")
+        if (out.contains("status=0")) return true
+        // Fallback for devices without the provider: use the QS tile.
+        ShizukuShell.run(
+            "cmd statusbar expand-settings; sleep 0.5; " +
+                "cmd statusbar click-tile $PEEP_TILE; sleep 0.2; " +
+                "cmd statusbar collapse"
+        )
+        return false
     }
 
     private fun screenshot() {

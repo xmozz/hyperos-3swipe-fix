@@ -49,11 +49,12 @@ Press types: **single**, **double**, **triple**, **long**.
 Actions:
 
 - None
-- Open app (searchable picker with all launchable apps, icons and package names)
+- Open app (searchable picker with all launchable apps, icons and package names — one app can be chosen per press type, e.g. single press Google, double press WhatsApp)
 - Flashlight
 - Do Not Disturb
 - Silent
 - Privacy display
+- Better privacy display (Privacy display on + auto brightness off + configurable brightness, default 20%; toggling again turns Privacy display off and re-enables auto brightness)
 - Home / Back / Recents
 - Screenshot
 - Play/Pause
@@ -72,6 +73,18 @@ content://com.miui.securitycenter.peep_protection_remote
 
 This is the same path Xiaomi's tile uses. It opens **no Quick Settings panel**, so nothing scrolls
 or flashes. (If the provider is unavailable, the app falls back to the QS tile.)
+
+### Better privacy display
+
+**Better privacy display** is a one-button "private mode" toggle:
+
+- **On:** turns Privacy display on, turns automatic brightness off, and sets brightness to the
+  configured level (default 20 %).
+- **Off:** turns Privacy display off, re-enables automatic brightness, and restores the previous
+  brightness value.
+
+The brightness level for **Better privacy display** can be configured with a slider in the AI
+button section of the app.
 
 ### Important: set Xiaomi's AI button to None
 

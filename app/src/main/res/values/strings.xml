@@ -20,10 +20,15 @@
     <string name="ai_double">Double press</string>
     <string name="ai_triple">Triple press</string>
     <string name="ai_long">Long press</string>
-    <string name="ai_pick_app">Choose app for \"Open app\"</string>
+    <string name="ai_pick_app">Choose app</string>
     <string name="search_apps">Search apps…</string>
+    <string name="ai_app_section">Open app per shortcut</string>
+    <string name="ai_app_button">%1$s app: %2$s</string>
+    <string name="ai_app_not_set">not chosen</string>
     <string name="ai_app_is">Open app: %1$s</string>
     <string name="ai_app_none">Open app: not chosen</string>
+    <string name="better_privacy_brightness_label">Better privacy brightness: %1$d%%</string>
+    <string name="better_privacy_brightness_hint">Brightness used when Better privacy display is turned on. Automatic brightness is restored when turned off.</string>
 
     <string name="action_none">None</string>
     <string name="action_open_app">Open app</string>
@@ -31,6 +36,7 @@
     <string name="action_dnd">Do Not Disturb</string>
     <string name="action_silent">Silent mode</string>
     <string name="action_privacy_display">Privacy display</string>
+    <string name="action_better_privacy_display">Better privacy display</string>
     <string name="action_home">Home</string>
     <string name="action_back">Back</string>
     <string name="action_recents">Recents</string>
